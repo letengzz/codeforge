@@ -44,6 +44,7 @@ codeforge/
 - Node.js 22 LTS
 - pnpm 10（可通过 `corepack enable` 启用）
 - Git
+- Docker Desktop 或 Docker Engine（含 Compose v2，用于本地基础设施）
 
 ### 安装依赖
 
@@ -60,6 +61,37 @@ cp .env.example .env
 ```
 
 `.env` 不会被 Git 跟踪，请勿提交真实密钥。
+
+### 启动基础服务（Docker）
+
+使用 Docker Compose 启动 PostgreSQL、Redis 和 MinIO：
+
+```bash
+cd docker
+cp .env.docker.example .env
+# 编辑 .env，替换所有 change_me，并保持与根目录 .env 中的密码一致
+docker compose --env-file .env up -d
+docker compose ps
+```
+
+服务地址：
+
+| 服务 | 地址 | 端口 |
+| --- | --- | --- |
+| PostgreSQL | `localhost` | 5432 |
+| Redis（密码认证） | `localhost` | 6379 |
+| MinIO API | `http://localhost` | 9000 |
+| MinIO Console | `http://localhost` | 9001 |
+
+启动后可访问 `http://localhost:9001`，使用 `docker/.env` 中的账号密码登录并创建 Bucket `codeforge`（开发阶段手动创建，不开放匿名读写）。
+
+常用操作：
+
+```bash
+docker compose logs -f postgres   # 查看日志，可替换为 redis / minio
+docker compose down               # 停止服务，保留数据卷
+docker compose down -v            # 停止并清空本地数据（危险操作）
+```
 
 ### 启动应用
 
@@ -96,4 +128,4 @@ pnpm --filter @codeforge/server add @codeforge/shared-types@workspace:*
 
 ## 后续规划
 
-当前完成第一阶段「工程初始化与 Monorepo 搭建」，后续依次开展 Docker 开发环境、Prisma 数据库设计、NestJS 后端基础架构、认证与权限等阶段。
+当前已完成第一阶段「工程初始化与 Monorepo 搭建」和第二阶段「Docker 开发环境搭建」，后续依次开展 Prisma 数据库设计、NestJS 后端基础架构、认证与权限等阶段。
