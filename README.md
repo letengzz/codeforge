@@ -93,6 +93,25 @@ docker compose down               # 停止服务，保留数据卷
 docker compose down -v            # 停止并清空本地数据（危险操作）
 ```
 
+### 初始化数据库（Prisma）
+
+Schema 位于 `prisma/schema.prisma`，已提交初始迁移 `prisma/migrations/*_init_core`。在 Docker 基础服务启动后执行：
+
+```bash
+pnpm db:generate     # 生成 Prisma Client
+pnpm db:migrate      # 开发环境执行迁移（首次会应用 init_core）
+pnpm db:seed         # 初始化平台角色、权限与首个管理员（幂等）
+```
+
+Seed 通过环境变量 `BOOTSTRAP_ADMIN_USERNAME`、`BOOTSTRAP_ADMIN_EMAIL`、`BOOTSTRAP_ADMIN_PASSWORD` 创建首个管理员，密码使用 Argon2id 哈希保存。管理员创建完成后应从环境中移除 `BOOTSTRAP_ADMIN_PASSWORD`；重复执行 Seed 不会重复创建角色、权限或用户，也不会重置已有管理员密码。
+
+其他数据库脚本：
+
+```bash
+pnpm db:deploy       # 生产环境应用迁移（不要在生产执行 migrate dev）
+pnpm db:studio       # 打开 Prisma Studio
+```
+
 ### 启动应用
 
 建议每个应用单独启动，便于定位日志；也可使用 `pnpm dev` 并行启动全部应用。
@@ -115,6 +134,11 @@ pnpm dev:worker   # 后台 Worker（独立进程）
 | `pnpm lint:fix` | 自动修复可修复的 ESLint 问题 |
 | `pnpm format` | 使用 Prettier 格式化代码 |
 | `pnpm format:check` | 检查代码格式 |
+| `pnpm db:generate` | 生成 Prisma Client |
+| `pnpm db:migrate` | 开发环境创建/应用数据库迁移 |
+| `pnpm db:deploy` | 生产环境应用数据库迁移 |
+| `pnpm db:seed` | 初始化平台角色、权限与管理员 |
+| `pnpm db:studio` | 打开 Prisma Studio |
 
 ## 公共包引用
 
@@ -128,4 +152,4 @@ pnpm --filter @codeforge/server add @codeforge/shared-types@workspace:*
 
 ## 后续规划
 
-当前已完成第一阶段「工程初始化与 Monorepo 搭建」和第二阶段「Docker 开发环境搭建」，后续依次开展 Prisma 数据库设计、NestJS 后端基础架构、认证与权限等阶段。
+当前已完成第一阶段「工程初始化与 Monorepo 搭建」、第二阶段「Docker 开发环境搭建」和第三阶段「数据库设计与 Prisma Schema」，后续依次开展 NestJS 后端基础架构、认证与权限等阶段。

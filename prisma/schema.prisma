@@ -1,0 +1,581 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+  LOCKED
+}
+
+enum TeamStatus {
+  ACTIVE
+  DISABLED
+  ARCHIVED
+}
+
+enum TeamMemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum MemberStatus {
+  ACTIVE
+  PENDING
+  DISABLED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum PermissionType {
+  MENU
+  BUTTON
+  API
+}
+
+enum ProjectScopeType {
+  PERSONAL
+  TEAM
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+  DELETED
+}
+
+enum ProjectMemberRole {
+  OWNER
+  MAINTAINER
+  DEVELOPER
+  VIEWER
+}
+
+enum PluginCategory {
+  FRONTEND
+  BACKEND
+  DATABASE
+  BUILD
+  AUTH
+  OTHER
+}
+
+enum PluginStatus {
+  DRAFT
+  PUBLISHED
+  DISABLED
+  DEPRECATED
+}
+
+enum PackageVersionStatus {
+  DRAFT
+  PUBLISHED
+  DEPRECATED
+  DISABLED
+}
+
+enum TemplateCategory {
+  PROJECT
+  MODULE
+  COMPONENT
+  SNIPPET
+}
+
+enum ResourceScope {
+  SYSTEM
+  USER
+  TEAM
+}
+
+enum TemplateStatus {
+  DRAFT
+  PUBLISHED
+  DISABLED
+  DEPRECATED
+}
+
+enum TemplateUpdatePolicy {
+  FIXED
+  NOTIFY
+  MANUAL
+}
+
+enum TaskType {
+  INIT_PROJECT
+  GENERATE_MODULE
+  UPDATE_TEMPLATE
+  REGENERATE
+  EXPORT_PROJECT
+}
+
+enum TaskStatus {
+  PENDING
+  QUEUED
+  RUNNING
+  SUCCESS
+  FAILED
+  CANCELLED
+}
+
+enum OperationResult {
+  SUCCESS
+  FAILURE
+}
+
+model SysUser {
+  id           String     @id @default(uuid()) @db.Uuid
+  username     String     @unique @db.VarChar(64)
+  email        String     @unique @db.VarChar(254)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  nickname     String?    @db.VarChar(80)
+  avatar       String?    @db.VarChar(500)
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?  @map("deleted_at") @db.Timestamptz(6)
+
+  sessions        SysUserSession[]
+  userRoles       SysUserRole[]
+  ownedTeams      Team[]              @relation("TeamOwner")
+  teamMemberships TeamMember[]
+  sentInvitations TeamInvitation[]    @relation("InvitationInviter")
+  ownedProjects   GenProject[]        @relation("ProjectOwner")
+  projectMembers  GenProjectMember[]
+  createdConfigs  GenProjectConfig[]  @relation("ConfigCreator")
+  tasks           GenTask[]
+  createdVersions GenProjectVersion[] @relation("VersionCreator")
+  operationLogs   SysOperationLog[]
+
+  @@index([status, createdAt])
+  @@map("sys_user")
+}
+
+model SysUserSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash") @db.VarChar(255)
+  deviceInfo       Json?     @map("device_info")
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user SysUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@index([revokedAt])
+  @@map("sys_user_session")
+}
+
+model SysRole {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(80)
+  code        String   @unique @db.VarChar(80)
+  description String?  @db.VarChar(500)
+  status      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  permissions SysRolePermission[]
+  users       SysUserRole[]
+
+  @@map("sys_role")
+}
+
+model SysPermission {
+  id        String         @id @default(uuid()) @db.Uuid
+  parentId  String?        @map("parent_id") @db.Uuid
+  name      String         @db.VarChar(100)
+  code      String         @unique @db.VarChar(150)
+  type      PermissionType
+  path      String?        @db.VarChar(500)
+  method    String?        @db.VarChar(16)
+  sort      Int            @default(0)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent   SysPermission?      @relation("PermissionTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children SysPermission[]     @relation("PermissionTree")
+  roles    SysRolePermission[]
+
+  @@index([parentId, sort])
+  @@index([type])
+  @@map("sys_permission")
+}
+
+model SysRolePermission {
+  id           String @id @default(uuid()) @db.Uuid
+  roleId       String @map("role_id") @db.Uuid
+  permissionId String @map("permission_id") @db.Uuid
+
+  role       SysRole       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission SysPermission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([permissionId])
+  @@map("sys_role_permission")
+}
+
+model SysUserRole {
+  id     String @id @default(uuid()) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  roleId String @map("role_id") @db.Uuid
+
+  user SysUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role SysRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+  @@map("sys_user_role")
+}
+
+model Team {
+  id          String     @id @default(uuid()) @db.Uuid
+  name        String     @db.VarChar(120)
+  code        String     @unique @db.VarChar(80)
+  ownerId     String     @map("owner_id") @db.Uuid
+  description String?    @db.VarChar(1000)
+  avatar      String?    @db.VarChar(500)
+  status      TeamStatus @default(ACTIVE)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime?  @map("deleted_at") @db.Timestamptz(6)
+
+  owner       SysUser          @relation("TeamOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members     TeamMember[]
+  invitations TeamInvitation[]
+  projects    GenProject[]
+  templates   GenTemplate[]
+
+  @@index([ownerId, status])
+  @@index([status, createdAt])
+  @@map("team")
+}
+
+model TeamMember {
+  id        String         @id @default(uuid()) @db.Uuid
+  teamId    String         @map("team_id") @db.Uuid
+  userId    String         @map("user_id") @db.Uuid
+  role      TeamMemberRole @default(MEMBER)
+  status    MemberStatus   @default(ACTIVE)
+  joinedAt  DateTime?      @map("joined_at") @db.Timestamptz(6)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  team Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user SysUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@index([userId, status])
+  @@map("team_member")
+}
+
+model TeamInvitation {
+  id             String           @id @default(uuid()) @db.Uuid
+  teamId         String           @map("team_id") @db.Uuid
+  inviterId      String           @map("inviter_id") @db.Uuid
+  inviteeEmail   String           @map("invitee_email") @db.VarChar(254)
+  inviteCodeHash String           @unique @map("invite_code_hash") @db.VarChar(255)
+  role           TeamMemberRole   @default(MEMBER)
+  status         InvitationStatus @default(PENDING)
+  expiresAt      DateTime         @map("expires_at") @db.Timestamptz(6)
+  acceptedAt     DateTime?        @map("accepted_at") @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  team    Team    @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  inviter SysUser @relation("InvitationInviter", fields: [inviterId], references: [id], onDelete: Restrict)
+
+  @@index([teamId, status])
+  @@index([inviteeEmail, status])
+  @@index([expiresAt])
+  @@map("team_invitation")
+}
+
+model GenProject {
+  id               String           @id @default(uuid()) @db.Uuid
+  name             String           @db.VarChar(120)
+  code             String           @db.VarChar(80)
+  description      String?          @db.VarChar(2000)
+  ownerId          String           @map("owner_id") @db.Uuid
+  scopeType        ProjectScopeType @map("scope_type")
+  teamId           String?          @map("team_id") @db.Uuid
+  status           ProjectStatus    @default(ACTIVE)
+  currentVersionId String?          @map("current_version_id") @db.Uuid
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz(6)
+
+  owner          SysUser              @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  team           Team?                @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  members        GenProjectMember[]
+  configs        GenProjectConfig[]
+  plugins        GenProjectPlugin[]
+  templates      GenProjectTemplate[]
+  tasks          GenTask[]
+  versions       GenProjectVersion[]
+  files          GenFile[]
+  currentVersion GenProjectVersion?   @relation("CurrentProjectVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+
+  @@unique([ownerId, code])
+  @@index([teamId, status])
+  @@index([ownerId, scopeType, status])
+  @@index([updatedAt])
+  @@map("gen_project")
+}
+
+model GenProjectMember {
+  id        String            @id @default(uuid()) @db.Uuid
+  projectId String            @map("project_id") @db.Uuid
+  userId    String            @map("user_id") @db.Uuid
+  role      ProjectMemberRole @default(DEVELOPER)
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project GenProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    SysUser    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+  @@index([userId])
+  @@map("gen_project_member")
+}
+
+model GenProjectConfig {
+  id             String   @id @default(uuid()) @db.Uuid
+  projectId      String   @map("project_id") @db.Uuid
+  configVersion  Int      @map("config_version")
+  frontendConfig Json     @default("{}") @map("frontend_config")
+  backendConfig  Json     @default("{}") @map("backend_config")
+  databaseConfig Json     @default("{}") @map("database_config")
+  buildConfig    Json     @default("{}") @map("build_config")
+  extraConfig    Json     @default("{}") @map("extra_config")
+  createdBy      String   @map("created_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project GenProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  creator SysUser    @relation("ConfigCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, configVersion])
+  @@index([projectId, createdAt])
+  @@map("gen_project_config")
+}
+
+model GenPlugin {
+  id              String         @id @default(uuid()) @db.Uuid
+  name            String         @db.VarChar(120)
+  code            String         @unique @db.VarChar(100)
+  category        PluginCategory
+  description     String?        @db.VarChar(2000)
+  icon            String?        @db.VarChar(500)
+  status          PluginStatus   @default(DRAFT)
+  latestVersionId String?        @map("latest_version_id") @db.Uuid
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  versions GenPluginVersion[]
+  projects GenProjectPlugin[]
+
+  @@index([category, status])
+  @@map("gen_plugin")
+}
+
+model GenPluginVersion {
+  id             String               @id @default(uuid()) @db.Uuid
+  pluginId       String               @map("plugin_id") @db.Uuid
+  version        String               @db.VarChar(50)
+  frameworkRange Json                 @default("{}") @map("framework_range")
+  configSchema   Json                 @default("{}") @map("config_schema")
+  dependencies   Json                 @default("[]")
+  compatibility  Json                 @default("{}")
+  packageUri     String               @map("package_uri") @db.VarChar(1000)
+  checksum       String               @db.VarChar(128)
+  status         PackageVersionStatus @default(DRAFT)
+  changelog      String?              @db.VarChar(2000)
+  publishedAt    DateTime?            @map("published_at") @db.Timestamptz(6)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  plugin   GenPlugin          @relation(fields: [pluginId], references: [id], onDelete: Cascade)
+  projects GenProjectPlugin[]
+
+  @@unique([pluginId, version])
+  @@index([pluginId, status])
+  @@map("gen_plugin_version")
+}
+
+model GenProjectPlugin {
+  id              String   @id @default(uuid()) @db.Uuid
+  projectId       String   @map("project_id") @db.Uuid
+  pluginId        String   @map("plugin_id") @db.Uuid
+  pluginVersionId String   @map("plugin_version_id") @db.Uuid
+  config          Json     @default("{}")
+  enabled         Boolean  @default(true)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project       GenProject       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  plugin        GenPlugin        @relation(fields: [pluginId], references: [id], onDelete: Restrict)
+  pluginVersion GenPluginVersion @relation(fields: [pluginVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, pluginId])
+  @@index([pluginVersionId])
+  @@map("gen_project_plugin")
+}
+
+model GenTemplate {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @db.VarChar(120)
+  code        String           @unique @db.VarChar(100)
+  category    TemplateCategory
+  description String?          @db.VarChar(2000)
+  scope       ResourceScope    @default(SYSTEM)
+  ownerId     String?          @map("owner_id") @db.Uuid
+  teamId      String?          @map("team_id") @db.Uuid
+  status      TemplateStatus   @default(DRAFT)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  team     Team?                @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  versions GenTemplateVersion[]
+  projects GenProjectTemplate[]
+
+  @@index([scope, status])
+  @@index([ownerId])
+  @@index([teamId])
+  @@map("gen_template")
+}
+
+model GenTemplateVersion {
+  id                 String               @id @default(uuid()) @db.Uuid
+  templateId         String               @map("template_id") @db.Uuid
+  version            String               @db.VarChar(50)
+  pluginRequirements Json                 @default("[]") @map("plugin_requirements")
+  variablesSchema    Json                 @default("{}") @map("variables_schema")
+  storageUri         String               @map("storage_uri") @db.VarChar(1000)
+  checksum           String               @db.VarChar(128)
+  changelog          String?              @db.VarChar(2000)
+  status             PackageVersionStatus @default(DRAFT)
+  publishedAt        DateTime?            @map("published_at") @db.Timestamptz(6)
+  createdAt          DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  template GenTemplate          @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  projects GenProjectTemplate[]
+
+  @@unique([templateId, version])
+  @@index([templateId, status])
+  @@map("gen_template_version")
+}
+
+model GenProjectTemplate {
+  id                String               @id @default(uuid()) @db.Uuid
+  projectId         String               @map("project_id") @db.Uuid
+  templateId        String               @map("template_id") @db.Uuid
+  templateVersionId String               @map("template_version_id") @db.Uuid
+  updatePolicy      TemplateUpdatePolicy @default(FIXED) @map("update_policy")
+  createdAt         DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project         GenProject         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  template        GenTemplate        @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  templateVersion GenTemplateVersion @relation(fields: [templateVersionId], references: [id], onDelete: Restrict)
+
+  @@unique([projectId, templateId])
+  @@index([templateVersionId])
+  @@map("gen_project_template")
+}
+
+model GenTask {
+  id               String     @id @default(uuid()) @db.Uuid
+  projectId        String     @map("project_id") @db.Uuid
+  userId           String     @map("user_id") @db.Uuid
+  taskType         TaskType   @map("task_type")
+  status           TaskStatus @default(PENDING)
+  configId         String?    @map("config_id") @db.Uuid
+  pluginSnapshot   Json       @default("[]") @map("plugin_snapshot")
+  templateSnapshot Json       @default("[]") @map("template_snapshot")
+  progress         Int        @default(0)
+  errorMessage     String?    @map("error_message") @db.Text
+  startedAt        DateTime?  @map("started_at") @db.Timestamptz(6)
+  finishedAt       DateTime?  @map("finished_at") @db.Timestamptz(6)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  project GenProject         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    SysUser            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  version GenProjectVersion?
+
+  @@index([projectId, createdAt])
+  @@index([userId, status])
+  @@index([status, createdAt])
+  @@map("gen_task")
+}
+
+model GenProjectVersion {
+  id               String   @id @default(uuid()) @db.Uuid
+  projectId        String   @map("project_id") @db.Uuid
+  taskId           String   @unique @map("task_id") @db.Uuid
+  version          String   @db.VarChar(50)
+  configSnapshot   Json     @map("config_snapshot")
+  templateSnapshot Json     @default("[]") @map("template_snapshot")
+  pluginSnapshot   Json     @default("[]") @map("plugin_snapshot")
+  storageUri       String   @map("storage_uri") @db.VarChar(1000)
+  checksum         String   @db.VarChar(128)
+  changelog        String?  @db.VarChar(2000)
+  createdBy        String   @map("created_by") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project            GenProject   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  task               GenTask      @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  creator            SysUser      @relation("VersionCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  currentForProjects GenProject[] @relation("CurrentProjectVersion")
+  files              GenFile[]
+
+  @@unique([projectId, version])
+  @@index([projectId, createdAt])
+  @@map("gen_project_version")
+}
+
+model GenFile {
+  id        String   @id @default(uuid()) @db.Uuid
+  projectId String   @map("project_id") @db.Uuid
+  versionId String   @map("version_id") @db.Uuid
+  filePath  String   @map("file_path") @db.VarChar(1000)
+  fileType  String?  @map("file_type") @db.VarChar(80)
+  checksum  String   @db.VarChar(128)
+  size      BigInt
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  project GenProject        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version GenProjectVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@unique([versionId, filePath])
+  @@index([projectId, versionId])
+  @@map("gen_file")
+}
+
+model SysOperationLog {
+  id           String          @id @default(uuid()) @db.Uuid
+  actorId      String?         @map("actor_id") @db.Uuid
+  resourceType String          @map("resource_type") @db.VarChar(80)
+  resourceId   String?         @map("resource_id") @db.Uuid
+  action       String          @db.VarChar(100)
+  result       OperationResult
+  ip           String?         @db.VarChar(64)
+  userAgent    String?         @map("user_agent") @db.VarChar(500)
+  detail       Json?
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor SysUser? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([resourceType, resourceId])
+  @@index([action, createdAt])
+  @@map("sys_operation_log")
+}
