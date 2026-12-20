@@ -1,0 +1,99 @@
+# CodeForge
+
+CodeForge 是一个基于 Monorepo 的代码生成平台，包含用户前台、管理后台、API 服务、异步 Worker 以及多个可复用公共包。
+
+## 技术栈
+
+- **运行时**：Node.js 22 LTS
+- **包管理器**：pnpm 10（`packageManager: pnpm@10.0.0`）
+- **前端**：Vue 3 + TypeScript + Vite + Element Plus + Pinia + Vue Router
+- **后端**：NestJS + TypeScript（Worker 为独立进程）
+- **规范**：ESLint + Prettier + TypeScript 严格模式
+
+## 目录结构
+
+```text
+codeforge/
+├── apps/
+│   ├── web/                  # 用户前台（Vue 3，默认端口 5173）
+│   ├── admin/                # 管理后台（Vue 3，默认端口 5174）
+│   ├── server/               # API 服务（NestJS，默认端口 3000）
+│   └── worker/               # 后台 Worker（NestJS 独立应用）
+├── packages/
+│   ├── shared-types/         # DTO、枚举和跨应用类型
+│   ├── shared-utils/         # 不依赖框架的工具函数
+│   ├── shared-ui/            # 用户端和管理端可复用组件
+│   ├── api-client/           # 统一 HTTP 客户端及 API 类型
+│   ├── generator-core/       # 生成上下文、执行器、渲染器
+│   └── generator-plugins/    # 内置技术栈插件
+├── docs/                     # 项目文档
+├── prisma/                   # Prisma Schema 与迁移
+├── docker/                   # Docker 与 Compose 配置
+├── package.json
+├── pnpm-workspace.yaml
+├── tsconfig.base.json
+├── eslint.config.mjs
+├── .env.example
+└── .gitignore
+```
+
+## 快速开始
+
+### 环境要求
+
+- Node.js 22 LTS
+- pnpm 10（可通过 `corepack enable` 启用）
+- Git
+
+### 安装依赖
+
+```bash
+pnpm install
+```
+
+### 环境变量
+
+复制示例文件后按需修改：
+
+```bash
+cp .env.example .env
+```
+
+`.env` 不会被 Git 跟踪，请勿提交真实密钥。
+
+### 启动应用
+
+建议每个应用单独启动，便于定位日志；也可使用 `pnpm dev` 并行启动全部应用。
+
+```bash
+pnpm dev:web      # 用户前台  http://localhost:5173
+pnpm dev:admin    # 管理后台  http://localhost:5174
+pnpm dev:server   # API 服务  http://localhost:3000
+pnpm dev:worker   # 后台 Worker（独立进程）
+```
+
+## 常用脚本
+
+| 命令 | 说明 |
+| --- | --- |
+| `pnpm dev` | 并行启动所有应用的开发模式 |
+| `pnpm build` | 构建所有应用与公共包 |
+| `pnpm typecheck` | 全仓库 TypeScript 类型检查 |
+| `pnpm lint` | 全仓库 ESLint 检查 |
+| `pnpm lint:fix` | 自动修复可修复的 ESLint 问题 |
+| `pnpm format` | 使用 Prettier 格式化代码 |
+| `pnpm format:check` | 检查代码格式 |
+
+## 公共包引用
+
+公共包通过 `workspace:*` 被应用引用，例如：
+
+```bash
+pnpm --filter @codeforge/server add @codeforge/shared-types@workspace:*
+```
+
+公共包统一从 `src/index.ts` 直接导出源码，前端由 Vite 编译，后端按需引用类型与工具。
+
+## 后续规划
+
+当前完成第一阶段「工程初始化与 Monorepo 搭建」，后续依次开展 Docker 开发环境、Prisma 数据库设计、NestJS 后端基础架构、认证与权限等阶段。

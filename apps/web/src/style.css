@@ -1,0 +1,111 @@
+:root {
+  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  color: #1f2937;
+  background-color: #f5f7fa;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+#app {
+  min-height: 100vh;
+}
+
+.home {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 24px;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(64, 158, 255, 0.16), transparent 42%),
+    radial-gradient(circle at 85% 80%, rgba(103, 194, 58, 0.12), transparent 40%), #f5f7fa;
+}
+
+.home__card {
+  width: min(560px, 100%);
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+}
+
+.home__card .el-card__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 32px;
+}
+
+.home__title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.home__desc {
+  margin: 0;
+  color: #6b7280;
+  line-height: 1.6;
+}
+
+.home__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.codeforge-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.codeforge-brand__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #409eff;
+  color: #ffffff;
+  font-size: 14px;
+  letter-spacing: 0.5px;
+}
+
+.codeforge-brand__name {
+  font-size: 20px;
+  color: #1f2937;
+}
+
+.codeforge-brand--small .codeforge-brand__mark {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+}
+
+.codeforge-brand--small .codeforge-brand__name {
+  font-size: 16px;
+}
+
+.codeforge-brand--large .codeforge-brand__mark {
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
+}
+
+.codeforge-brand--large .codeforge-brand__name {
+  font-size: 24px;
+}
