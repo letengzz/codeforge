@@ -7,7 +7,7 @@ CodeForge 是一个基于 Monorepo 的代码生成平台，包含用户前台、
 - **运行时**：Node.js 22 LTS
 - **包管理器**：pnpm 10（`packageManager: pnpm@10.0.0`）
 - **前端**：Vue 3 + TypeScript + Vite + Element Plus + Pinia + Vue Router
-- **后端**：NestJS + TypeScript（Worker 为独立进程）
+- **后端**：NestJS + Prisma + PostgreSQL + JWT/Passport + Pino（Worker 为独立进程）
 - **规范**：ESLint + Prettier + TypeScript 严格模式
 
 ## 目录结构
@@ -61,6 +61,8 @@ cp .env.example .env
 ```
 
 `.env` 不会被 Git 跟踪，请勿提交真实密钥。
+
+后端启动时会校验必需环境变量：`DATABASE_URL`、`REDIS_URL`、`JWT_ACCESS_SECRET`、`JWT_REFRESH_SECRET`（两个 JWT 密钥均不少于 32 位且不能相同），可选 `JWT_ACCESS_TTL`（默认 `15m`）、`JWT_REFRESH_TTL_DAYS`（默认 `14`）、`WEB_ORIGIN`、`ADMIN_ORIGIN`。校验失败时进程会直接退出并给出具体字段提示。
 
 ### 启动基础服务（Docker）
 
@@ -123,6 +125,42 @@ pnpm dev:server   # API 服务  http://localhost:3000
 pnpm dev:worker   # 后台 Worker（独立进程）
 ```
 
+API 服务启动后可访问：
+
+| 地址 | 说明 |
+| --- | --- |
+| `http://localhost:3000/api/v1/health` | 健康检查（校验数据库连通性，公开接口） |
+| `http://localhost:3000/api/docs` | Swagger 文档（生产环境自动关闭） |
+
+## 后端 API（认证与 RBAC）
+
+所有业务接口统一挂载 `/api/v1`，成功响应为 `{ code: 0, message: "success", data, timestamp }`，错误响应为 `{ code: 4xx/5xx, message, data: null, timestamp, path }`。除标注「公开」的接口外均需 `Authorization: Bearer <accessToken>`。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/auth/register` | 注册（公开；邮箱必填，用户名/邮箱唯一） |
+| POST | `/auth/login` | 账号或邮箱登录，签发 Access Token 与 Refresh Token |
+| POST | `/auth/refresh` | 轮换 Refresh Token；旧令牌重放会撤销会话 |
+| POST | `/auth/logout` | 撤销当前会话 |
+| POST | `/auth/logout-all` | 撤销当前用户全部会话 |
+| GET | `/auth/me` | 当前登录用户 |
+| GET | `/users/sessions` | 查看当前用户的有效登录设备 |
+| DELETE | `/users/sessions/:id` | 撤销指定会话 |
+| GET | `/admin/me/permissions` | 当前用户的权限编码与管理菜单 |
+| GET / POST | `/admin/roles` | 角色列表 / 创建角色 |
+| GET / PATCH / DELETE | `/admin/roles/:id` | 角色详情 / 更新 / 删除 |
+| PUT | `/admin/roles/:id/permissions` | 设置角色权限 |
+| GET | `/admin/permissions` | 权限列表 |
+| PUT | `/admin/users/:id/roles` | 设置用户角色 |
+
+认证约定：
+
+- Access Token 默认 15 分钟；Refresh Token 默认 14 天，每次刷新都轮换，数据库仅保存其 SHA-256 哈希。
+- 密码使用 Argon2id 哈希；登录失败统一返回「账号或密码错误」。
+- 用户是否登录由全局 JWT Guard 判断，平台权限由全局 RBAC Guard 判断（`@RequirePermissions()` + `admin:{resource}:{action}` 编码），`SUPER_ADMIN` 自动通过权限校验。
+- 系统内置角色 `SUPER_ADMIN` 不允许删除、停用或修改编码；不允许移除最后一个超级管理员；普通管理员不能修改自己的角色，也不能授予超出自身权限范围的角色或权限。
+- 登录成功/失败、角色创建/更新/删除、角色权限变更、用户角色变更均写入 `sys_operation_log`，日志不记录密码与 Token。
+
 ## 常用脚本
 
 | 命令 | 说明 |
@@ -139,6 +177,8 @@ pnpm dev:worker   # 后台 Worker（独立进程）
 | `pnpm db:deploy` | 生产环境应用数据库迁移 |
 | `pnpm db:seed` | 初始化平台角色、权限与管理员 |
 | `pnpm db:studio` | 打开 Prisma Studio |
+| `pnpm --filter @codeforge/server test` | 运行后端单元测试 |
+| `pnpm --filter @codeforge/server test:e2e` | 运行后端 e2e 测试（使用内存 Prisma 替身，不依赖数据库） |
 
 ## 公共包引用
 
@@ -152,4 +192,4 @@ pnpm --filter @codeforge/server add @codeforge/shared-types@workspace:*
 
 ## 后续规划
 
-当前已完成第一阶段「工程初始化与 Monorepo 搭建」、第二阶段「Docker 开发环境搭建」和第三阶段「数据库设计与 Prisma Schema」，后续依次开展 NestJS 后端基础架构、认证与权限等阶段。
+已完成第一阶段「工程初始化、Docker 开发环境与 Prisma 数据库设计」，以及第二阶段「NestJS 后端基础架构、用户认证与 RBAC 权限系统」。后续进入文档 07～09：团队管理、项目与项目级权限、项目配置管理。

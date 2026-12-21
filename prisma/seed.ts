@@ -3,6 +3,13 @@ import * as argon2 from 'argon2';
 
 const prisma = new PrismaClient();
 
+const PASSWORD_HASH_OPTIONS = {
+  type: argon2.argon2id,
+  memoryCost: 19456,
+  timeCost: 2,
+  parallelism: 1,
+} as const;
+
 interface PermissionSeed {
   code: string;
   name: string;
@@ -12,22 +19,34 @@ interface PermissionSeed {
   sort: number;
 }
 
+/**
+ * 平台 RBAC 权限清单，与 common/constants/permission-codes.ts 保持一致。
+ * type=MENU 且 path 非空的权限会作为管理后台菜单返回。
+ */
 const PERMISSIONS: PermissionSeed[] = [
   {
     code: 'admin:dashboard:read',
-    name: '查看管理首页',
+    name: '管理首页',
     type: PermissionType.MENU,
-    path: '/dashboard',
+    path: '/admin/dashboard',
     method: null,
     sort: 1,
   },
   {
-    code: 'admin:user:list',
-    name: '查看用户',
+    code: 'admin:user:read',
+    name: '用户管理',
     type: PermissionType.MENU,
-    path: '/users',
+    path: '/admin/users',
     method: null,
     sort: 2,
+  },
+  {
+    code: 'admin:user:create',
+    name: '创建用户',
+    type: PermissionType.API,
+    path: null,
+    method: null,
+    sort: 0,
   },
   {
     code: 'admin:user:update',
@@ -38,12 +57,28 @@ const PERMISSIONS: PermissionSeed[] = [
     sort: 0,
   },
   {
-    code: 'admin:role:list',
-    name: '查看角色',
+    code: 'admin:user:disable',
+    name: '停用用户',
+    type: PermissionType.API,
+    path: null,
+    method: null,
+    sort: 0,
+  },
+  {
+    code: 'admin:role:read',
+    name: '角色管理',
     type: PermissionType.MENU,
-    path: '/roles',
+    path: '/admin/roles',
     method: null,
     sort: 3,
+  },
+  {
+    code: 'admin:role:create',
+    name: '创建角色',
+    type: PermissionType.API,
+    path: null,
+    method: null,
+    sort: 0,
   },
   {
     code: 'admin:role:update',
@@ -54,52 +89,140 @@ const PERMISSIONS: PermissionSeed[] = [
     sort: 0,
   },
   {
-    code: 'admin:permission:list',
-    name: '查看权限',
+    code: 'admin:role:delete',
+    name: '删除角色',
+    type: PermissionType.API,
+    path: null,
+    method: null,
+    sort: 0,
+  },
+  {
+    code: 'admin:permission:read',
+    name: '权限管理',
     type: PermissionType.MENU,
-    path: '/permissions',
+    path: '/admin/permissions',
     method: null,
     sort: 4,
   },
   {
-    code: 'admin:project:list',
-    name: '查看项目',
+    code: 'admin:team:read',
+    name: '团队管理',
     type: PermissionType.MENU,
-    path: '/projects',
+    path: '/admin/teams',
     method: null,
     sort: 5,
   },
   {
-    code: 'admin:plugin:manage',
-    name: '管理插件',
+    code: 'admin:project:read',
+    name: '项目管理',
     type: PermissionType.MENU,
-    path: '/plugins',
+    path: '/admin/projects',
     method: null,
     sort: 6,
   },
   {
-    code: 'admin:template:manage',
-    name: '管理模板',
+    code: 'admin:plugin:read',
+    name: '插件管理',
     type: PermissionType.MENU,
-    path: '/templates',
+    path: '/admin/plugins',
     method: null,
     sort: 7,
   },
   {
-    code: 'admin:task:list',
-    name: '查看任务',
+    code: 'admin:plugin:create',
+    name: '创建插件',
+    type: PermissionType.API,
+    path: null,
+    method: null,
+    sort: 0,
+  },
+  {
+    code: 'admin:plugin:update',
+    name: '编辑插件',
+    type: PermissionType.API,
+    path: null,
+    method: null,
+    sort: 0,
+  },
+  {
+    code: 'admin:plugin:publish',
+    name: '发布插件',
+    type: PermissionType.API,
+    path: null,
+    method: null,
+    sort: 0,
+  },
+  {
+    code: 'admin:template:read',
+    name: '模板管理',
     type: PermissionType.MENU,
-    path: '/tasks',
+    path: '/admin/templates',
     method: null,
     sort: 8,
   },
   {
-    code: 'admin:log:list',
-    name: '查看操作日志',
+    code: 'admin:template:create',
+    name: '创建模板',
+    type: PermissionType.API,
+    path: null,
+    method: null,
+    sort: 0,
+  },
+  {
+    code: 'admin:template:update',
+    name: '编辑模板',
+    type: PermissionType.API,
+    path: null,
+    method: null,
+    sort: 0,
+  },
+  {
+    code: 'admin:template:publish',
+    name: '发布模板',
+    type: PermissionType.API,
+    path: null,
+    method: null,
+    sort: 0,
+  },
+  {
+    code: 'admin:task:read',
+    name: '任务管理',
     type: PermissionType.MENU,
-    path: '/logs',
+    path: '/admin/tasks',
     method: null,
     sort: 9,
+  },
+  {
+    code: 'admin:task:cancel',
+    name: '取消任务',
+    type: PermissionType.API,
+    path: null,
+    method: null,
+    sort: 0,
+  },
+  {
+    code: 'admin:log:read',
+    name: '审计日志',
+    type: PermissionType.MENU,
+    path: '/admin/logs',
+    method: null,
+    sort: 10,
+  },
+  {
+    code: 'admin:system:read',
+    name: '系统配置',
+    type: PermissionType.MENU,
+    path: '/admin/system',
+    method: null,
+    sort: 11,
+  },
+  {
+    code: 'admin:system:update',
+    name: '修改系统配置',
+    type: PermissionType.API,
+    path: null,
+    method: null,
+    sort: 0,
   },
 ];
 
@@ -177,7 +300,7 @@ async function seedSuperAdmin(): Promise<void> {
       throw new Error(`邮箱 ${email} 已被用户 ${emailOwner.username} 占用`);
     }
 
-    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    const passwordHash = await argon2.hash(password, PASSWORD_HASH_OPTIONS);
     admin = await prisma.sysUser.create({
       data: {
         username,
