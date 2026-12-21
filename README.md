@@ -97,7 +97,7 @@ docker compose down -v            # 停止并清空本地数据（危险操作�
 
 ### 初始化数据库（Prisma）
 
-Schema 位于 `prisma/schema.prisma`，已提交初始迁移 `prisma/migrations/*_init_core`。在 Docker 基础服务启动后执行：
+Schema 位于 `prisma/schema.prisma`，已提交初始迁移 `prisma/migrations/*_init_core` 与邀请拒绝状态迁移 `prisma/migrations/*_add_invitation_declined`。在 Docker 基础服务启动后执行：
 
 ```bash
 pnpm db:generate     # 生成 Prisma Client
@@ -161,6 +161,43 @@ API 服务启动后可访问：
 - 系统内置角色 `SUPER_ADMIN` 不允许删除、停用或修改编码；不允许移除最后一个超级管理员；普通管理员不能修改自己的角色，也不能授予超出自身权限范围的角色或权限。
 - 登录成功/失败、角色创建/更新/删除、角色权限变更、用户角色变更均写入 `sys_operation_log`，日志不记录密码与 Token。
 
+## 后端 API（团队与项目）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST / GET | `/teams` | 创建团队 / 我加入的团队列表（分页） |
+| GET / PATCH / DELETE | `/teams/:id` | 团队详情 / 修改资料 / 软删除（需提交 `confirmCode` 团队标识，仅 OWNER） |
+| GET | `/teams/:id/members` | 团队成员列表 |
+| PATCH | `/teams/:id/members/:userId/role` | 调整成员角色（不允许直接授予或降级 OWNER） |
+| DELETE | `/teams/:id/members/:userId` | 移除成员 |
+| POST | `/teams/:id/transfer-ownership` | 转移团队所有权（需再次输入当前账号密码） |
+| POST / GET | `/teams/:id/invitations` | 创建邀请（原始 Token 仅返回一次，库中只存哈希）/ 邀请列表 |
+| DELETE | `/teams/:id/invitations/:invitationId` | 撤销邀请 |
+| POST | `/team-invitations/:token/accept` | 接受邀请（校验邮箱归属、有效期与团队状态） |
+| POST | `/team-invitations/:token/decline` | 拒绝邀请 |
+| POST / GET | `/projects` | 创建个人/团队项目 / 我参与的项目列表（按权限过滤，支持分页、类型、关键字） |
+| GET / PATCH / DELETE | `/projects/:id` | 项目详情 / 修改基本信息 / 软删除 |
+| GET / POST | `/projects/:id/members` | 项目成员列表 / 添加成员（仅已注册用户） |
+| PATCH / DELETE | `/projects/:id/members/:userId` | 调整项目成员角色 / 移除成员 |
+| POST | `/projects/:id/transfer-ownership` | 转移项目所有权（需再次输入当前账号密码） |
+
+团队与项目权限约定：
+
+- 团队角色为 `OWNER / ADMIN / MEMBER / VIEWER`；`ADMIN` 不能修改或移除 `OWNER`，团队始终保留一名 `OWNER`，所有权只能通过转移接口变更。
+- 项目角色为 `OWNER / MAINTAINER / DEVELOPER / VIEWER`，统一由 `ProjectAccessService.assertAccess(projectId, userId, action)` 校验；个人项目与团队项目都通过 `gen_project_member` 授权，团队项目还需所属团队未删除且处于 `ACTIVE`。
+- 项目创建时自动写入 OWNER 成员关系与初始配置（`gen_project_config`，`configVersion = 1`）；`code` 由服务端生成并在同所有者下唯一。
+- 删除团队/项目均为软删除：保留版本、任务与产物关联，删除后相关接口返回 404 或 403；存在运行中生成任务时阻止删除。
+- 邀请、成员、角色、所有权转移与删除操作均写入 `sys_operation_log`，不记录密码与邀请 Token。
+
+## 用户前台（Vue）
+
+`apps/web` 已完成登录注册、路由鉴权与会话恢复：
+
+- 路由：`/auth/login`、`/auth/register`、`/dashboard`、`/projects`、`/403`、404。
+- Axios 客户端（`src/api/http.ts`）：Access Token 仅保存在内存，遇到 401 时并发请求只触发一次 Refresh；刷新失败清理登录态并跳转登录页。
+- 当前后端 Refresh Token 采用 JSON Body 传递，前端将 Refresh Token 保存在 `localStorage` 用于页面刷新后恢复会话；后续改为 HttpOnly Cookie 方案时可移除该持久化逻辑。
+- `ProjectListView` 已接入 `GET /projects` 与 `POST /projects`（支持个人/团队项目创建、筛选、搜索与分页）。
+
 ## 常用脚本
 
 | 命令 | 说明 |
@@ -192,4 +229,4 @@ pnpm --filter @codeforge/server add @codeforge/shared-types@workspace:*
 
 ## 后续规划
 
-已完成第一阶段「工程初始化、Docker 开发环境与 Prisma 数据库设计」，以及第二阶段「NestJS 后端基础架构、用户认证与 RBAC 权限系统」。后续进入文档 07～09：团队管理、项目与项目级权限、项目配置管理。
+已完成第一阶段「工程初始化、Docker 开发环境与 Prisma 数据库设计」、第二阶段「NestJS 后端基础架构、用户认证与 RBAC 权限系统」和第三阶段「团队管理、项目与项目级权限、Vue 前台工程与认证接入」。后续进入文档 10～11：管理后台前端工程与项目配置管理。

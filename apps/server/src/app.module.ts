@@ -11,7 +11,9 @@ import { AdminModule } from './modules/admin/admin.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { PermissionModule } from './modules/permission/permission.module.js';
+import { ProjectModule } from './modules/project/project.module.js';
 import { RoleModule } from './modules/role/role.module.js';
+import { TeamModule } from './modules/team/team.module.js';
 import { UserModule } from './modules/user/user.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 
@@ -57,6 +59,8 @@ const isPrettyLog = runtimeEnv !== 'production' && runtimeEnv !== 'test';
     PermissionModule,
     RoleModule,
     AdminModule,
+    TeamModule,
+    ProjectModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

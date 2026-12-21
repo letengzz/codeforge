@@ -15,6 +15,8 @@
     "@codeforge/shared-types": "workspace:*",
     "@codeforge/shared-ui": "workspace:*",
     "@codeforge/shared-utils": "workspace:*",
+    "@element-plus/icons-vue": "^2.3.0",
+    "axios": "^1.7.0",
     "element-plus": "^2.9.0",
     "pinia": "^3.0.0",
     "vue": "^3.5.47",

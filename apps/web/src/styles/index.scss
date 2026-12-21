@@ -1,0 +1,93 @@
+@use './variables.scss' as vars;
+
+:root {
+  --cf-radius-lg: #{vars.$cf-radius-lg};
+  --cf-bg-page: #f5f7fa;
+  --el-color-primary: #409eff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-width: 320px;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  color: var(--el-text-color-primary);
+  background: var(--cf-bg-page);
+  font-family:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+a {
+  color: var(--el-color-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--el-color-primary-light-3);
+}
+
+/* 共享品牌组件样式（@codeforge/shared-ui） */
+.codeforge-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.codeforge-brand__mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--el-color-primary);
+  color: #ffffff;
+  font-size: 14px;
+  letter-spacing: 0.5px;
+}
+
+.codeforge-brand__name {
+  font-size: 20px;
+  color: var(--el-text-color-primary);
+}
+
+.codeforge-brand--small .codeforge-brand__mark {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+}
+
+.codeforge-brand--small .codeforge-brand__name {
+  font-size: 16px;
+}
+
+.codeforge-brand--large .codeforge-brand__mark {
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
+}
+
+.codeforge-brand--large .codeforge-brand__name {
+  font-size: 24px;
+}
